@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbcfe8"/><stop offset="1" stop-color="#ec4899"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".45" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#0b1020" flood-opacity=".25"/></filter>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="680" cy="90" r="130" fill="#fff" opacity=".1"/>
+  <circle cx="110" cy="520" r="100" fill="#fff" opacity=".1"/>
+  <circle cx="400" cy="300" r="250" fill="url(#glow)"/>
+  <ellipse cx="400" cy="505" rx="200" ry="22" fill="#0b1020" opacity=".14"/>
+  <g filter="url(#shadow)">
+    <rect x="300" y="140" width="200" height="350" rx="44" fill="#1f2937"/>
+    <path d="M300 200 V184 a44 44 0 0 1 44 -44 H360 M440 140 H456 a44 44 0 0 1 44 44 V200 M500 430 V446 a44 44 0 0 1 -44 44 H440 M360 490 H344 a44 44 0 0 1 -44 -44 V430" fill="none" stroke="#ec4899" stroke-width="16" stroke-linecap="round"/>
+    <rect x="326" y="166" width="84" height="84" rx="22" fill="#374151"/><circle cx="350" cy="190" r="13" fill="#111827"/><circle cx="386" cy="226" r="13" fill="#111827"/>
+    <rect x="360" y="330" width="80" height="8" rx="4" fill="#374151"/><rect x="360" y="356" width="80" height="8" rx="4" fill="#374151"/><rect x="360" y="382" width="80" height="8" rx="4" fill="#374151"/><rect x="360" y="408" width="80" height="8" rx="4" fill="#374151"/>
+  </g>
+</svg>
