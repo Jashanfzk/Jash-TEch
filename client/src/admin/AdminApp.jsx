@@ -4,7 +4,7 @@ import { request, setSessionExpiredHandler } from '../api';
 import Layout from './Layout';
 import AuthPage from './pages/AuthPage';
 
-// The staff dashboard, mounted at /admin
+// The admin dashboard, mounted at /admin. Only admin accounts can sign in.
 export default function AdminApp() {
   // undefined = still checking, null = signed out, object = signed in
   const [user, setUser] = useState(undefined);
@@ -19,8 +19,7 @@ export default function AdminApp() {
 
   return (
     <Routes>
-      <Route path="signin" element={user ? <Navigate to="/admin" replace /> : <AuthPage mode="signin" onAuth={setUser} />} />
-      <Route path="signup" element={user ? <Navigate to="/admin" replace /> : <AuthPage mode="signup" onAuth={setUser} />} />
+      <Route path="signin" element={user ? <Navigate to="/admin" replace /> : <AuthPage onAuth={setUser} />} />
       <Route path="*" element={user ? <Layout user={user} onSignout={() => setUser(null)} /> : <Navigate to="/admin/signin" replace />} />
     </Routes>
   );

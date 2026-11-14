@@ -2,13 +2,13 @@
 
 ![CI](https://github.com/Jashanfzk/Assignment1-Fullstack/actions/workflows/ci.yml/badge.svg)
 
-A full-stack store for a small tech shop: a **customer storefront** with cart and checkout, plus a **staff dashboard** for inventory and orders.
+A full-stack store for a small tech shop: a **customer storefront** with cart and checkout, plus an **admin-only dashboard** for inventory and orders.
 **Express 5 + MongoDB** REST API with JWT cookie authentication, role-based access, and a **React 19 (Vite)** client.
 
 | | URL |
 | --- | --- |
 | Customer shop | `/` (shop, product pages, cart, checkout, order tracking) |
-| Staff dashboard | `/admin` |
+| Admin dashboard (admins only) | `/admin` |
 | API docs | `/api/docs` |
 
 **Live demo:** https://assignment1-fullstack-mdl7.onrender.com
@@ -37,18 +37,18 @@ A full-stack store for a small tech shop: a **customer storefront** with cart an
 - **Idempotency key**: double-clicking "Pay" can't create two orders
 - Payment provider behind an interface (`src/services/payments/`), so Stripe can replace the mock without touching checkout
 
-### Staff dashboard
+### Admin dashboard
 - **Orders**: search, filter by status, expand for details, mark *ready*, then *completed*; admins can cancel (restocks items and refunds)
 - **Overview**: revenue today and all time, open orders, inventory value, low-stock alerts, recent orders, top categories
 - **Products** with stock quantities, low-stock thresholds and image URLs; **Services** shown in the store when active
-- **Staff accounts**: the first sign-up creates the admin; after that, sign-up is closed and admins create staff accounts
+- **Admin-only access**: there is no sign-up page. The first admin is created on the server with `npm run create-admin`; after that, admins add other admins on the Admins page
 
 ### Platform
 - **Products & services CRUD** with server-side pagination, search, filters and sorting
 - **Authentication:** bcrypt password hashing, 15-minute access token + 7-day refresh token in httpOnly cookies, refresh token rotation with reuse detection, server-side sign out
-- **Authorization:** `admin` and staff (`user`) roles. Staff can only change catalog items they created; admins can change anything, cancel orders and manage staff.
+- **Authorization:** only `admin` accounts can sign in or call any dashboard API. The role is re-checked in the database on every request, so setting an account to *No access* (`user`) locks it out immediately and revokes its sessions.
 - **Validation** with Zod, returning field-level errors (`{ error: { message, code, details } }`)
-- **Security:** helmet headers (CSP), rate-limited sign in / sign up, 10 kb body limit, no mass assignment, regex-safe search
+- **Security:** helmet headers (CSP), rate-limited sign in, 10 kb body limit, no mass assignment, regex-safe search
 - **Overview dashboard** powered by MongoDB aggregation (stock counts, average prices, top categories, recent items)
 - **Ops:** structured logging (pino), `/api/health`, graceful shutdown, Docker + Docker Compose, GitHub Actions CI
 - **Docs:** interactive OpenAPI/Swagger UI at `/api/docs`
@@ -83,11 +83,11 @@ src/
 scripts/
   seed.js                 # demo products + services for an empty database
   migrate-stock.js        # one-time upgrade: inStock yes/no -> stock quantities
-  make-admin.js           # promote an existing user to admin
+  create-admin.js         # create an admin (or give an existing account admin access)
 tests/                    # Jest + Supertest integration tests
 client/src/
   store/                  # customer storefront (pages, cart, demo payment)
-  admin/                  # staff dashboard (pages, catalog config)
+  admin/                  # admin dashboard (pages, catalog config)
   components/             # shared Toast and Pagination
 ```
 
@@ -97,6 +97,7 @@ client/src/
 
 ```bash
 docker compose up --build
+docker compose exec app npm run create-admin -- you@example.com "Your Name"   # first admin
 ```
 Open http://localhost:8080 for the shop and http://localhost:8080/admin for the dashboard. This starts the app and a local MongoDB (as a single-node replica set, which transactions need) and adds demo products.
 
@@ -108,6 +109,7 @@ Requires Node 20.19+ and a MongoDB **replica set** connection string. MongoDB At
 npm install
 cp .env.example .env      # then set MONGO_URI and JWT_SECRET
 npm run seed              # optional: demo products for an empty database
+npm run create-admin -- you@example.com "Your Name"   # asks for a password
 npm run build             # builds the React client
 npm start                 # http://localhost:3000 (shop) and /admin (dashboard)
 ```
@@ -129,7 +131,7 @@ cd client && npm run dev  # React dev server with hot reload (proxies /api to po
 | `npm test` | Run the test suite (no real database needed) |
 | `npm run test:coverage` | Tests with a coverage report |
 | `npm run lint` | ESLint |
-| `npm run make-admin -- you@example.com` | Make an existing account an admin |
+| `npm run create-admin -- you@example.com "Your Name"` | Create an admin account (prompts for the password, or reads `ADMIN_PASSWORD`). If the email already exists, gives it admin access |
 | `npm run seed` | Add demo products and services (only if none exist) |
 | `npm run migrate` | Upgrade old products from in-stock yes/no to stock quantities |
 
@@ -142,7 +144,7 @@ cd client && npm run dev  # React dev server with hot reload (proxies /api to po
 | `PORT` | no | `3000` | |
 | `NODE_ENV` | no | `development` | `production` turns on secure cookies and JSON logs |
 | `LOG_LEVEL` | no | `info` | |
-| `AUTH_RATE_LIMIT` | no | `20` | Sign in / sign up attempts per IP per 15 minutes |
+| `AUTH_RATE_LIMIT` | no | `20` | Sign-in attempts per IP per 15 minutes |
 | `COOKIE_SECURE` | no | `true` in production | Set `false` only for plain-http setups like local Docker |
 
 ## API
@@ -153,9 +155,7 @@ Full interactive docs: **`/api/docs`**. All errors use the shape `{ "error": { "
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| GET | `/api/auth/setup` | `{ needsSetup }`: whether the first admin account still needs creating |
-| POST | `/api/auth/signup` | Create the **first** (admin) account; closed afterwards (`403`) |
-| POST | `/api/auth/signin` | Sign in (`email`, `password`) |
+| POST | `/api/auth/signin` | Sign in (`email`, `password`). Admin accounts only; others get `403 NOT_ADMIN` |
 | POST | `/api/auth/refresh` | Swap the refresh cookie for a new session (rotation) |
 | POST | `/api/auth/signout` | Revoke the refresh token and clear cookies |
 | GET | `/api/auth/me` | Current user |
@@ -207,8 +207,8 @@ Full interactive docs: **`/api/docs`**. All errors use the shape `{ "error": { "
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | GET | `/api/users` | List users |
-| POST | `/api/users` | Create a staff account (`name`, `email`, `password`, `role`) |
-| PATCH | `/api/users/:id/role` | Set `role` to `user` or `admin` (not your own) |
+| POST | `/api/users` | Create an account (`name`, `email`, `password`; `role` defaults to `admin`) |
+| PATCH | `/api/users/:id/role` | `admin` grants access, `user` removes it and signs them out (not your own) |
 
 ### System
 
@@ -229,10 +229,10 @@ Or deploy the Docker image to any container host.
 
 ```bash
 npm run migrate                           # in-stock yes/no -> stock quantities (10 or 0)
-npm run make-admin -- you@example.com     # promote your existing account
+npm run create-admin -- you@example.com   # give your existing account admin access
 ```
 
-Sign-up closes once any account exists, so promote an existing account rather than signing up again. Products created before ownership existed have no owner, so only admins can edit them.
+There is no public sign-up, so use `create-admin` for the first admin. Accounts that were staff (`user`) before this change can no longer sign in until an admin gives them admin access.
 
 ---
 

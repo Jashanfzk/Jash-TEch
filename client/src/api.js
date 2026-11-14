@@ -3,7 +3,7 @@
 // - Throws an Error with the server's message and field-level details
 // - When the 15-minute access token expires, refreshes the session once and retries
 
-const NO_REFRESH = ['/auth/signin', '/auth/signup', '/auth/refresh', '/auth/signout'];
+const NO_REFRESH = ['/auth/signin', '/auth/refresh', '/auth/signout'];
 
 let onSessionExpired = () => {};
 let refreshing = null;

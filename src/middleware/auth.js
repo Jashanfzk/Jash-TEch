@@ -1,20 +1,31 @@
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
 const AppError = require('../utils/AppError');
+const User = require('../models/user');
 const { ACCESS_COOKIE } = require('../services/auth.service');
 
-// Authentication: who are you? Verifies the short-lived access token cookie.
-function requireAuth(req, res, next) {
+// Authentication: who are you? Verifies the short-lived access token cookie, then
+// reads the account's current role from the database, so removing someone's admin
+// access takes effect on their very next request (not when their token expires).
+async function requireAuth(req, res, next) {
   const token = req.cookies?.[ACCESS_COOKIE];
   if (!token) return next(new AppError(401, 'Authentication required', 'UNAUTHENTICATED'));
 
+  let payload;
   try {
-    const payload = jwt.verify(token, env.JWT_SECRET);
-    req.user = { id: payload.sub, role: payload.role };
-    return next();
+    payload = jwt.verify(token, env.JWT_SECRET);
   } catch (error) {
     const code = error.name === 'TokenExpiredError' ? 'TOKEN_EXPIRED' : 'UNAUTHENTICATED';
     return next(new AppError(401, 'Invalid or expired session', code));
+  }
+
+  try {
+    const user = await User.findById(payload.sub).select('role').lean();
+    if (!user) return next(new AppError(401, 'User account not found', 'UNAUTHENTICATED'));
+    req.user = { id: payload.sub, role: user.role };
+    return next();
+  } catch (error) {
+    return next(error);
   }
 }
 
@@ -28,4 +39,7 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { requireAuth, requireRole };
+// Everything in the dashboard API is for admins only
+const requireAdmin = [requireAuth, requireRole('admin')];
+
+module.exports = { requireAuth, requireRole, requireAdmin };

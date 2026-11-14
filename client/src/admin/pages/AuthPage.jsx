@@ -1,19 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
 import { fieldErrors, request } from '../../api';
 
-// Staff sign in. Sign up only exists to create the very first (admin) account.
-export default function AuthPage({ mode, onAuth }) {
-  const isSignup = mode === 'signup';
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
+// Admin sign in. There is no sign-up: admin accounts are created by another admin
+// or from the server with `npm run create-admin`.
+export default function AuthPage({ onAuth }) {
+  const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
-  const [needsSetup, setNeedsSetup] = useState(false);
-
-  useEffect(() => {
-    request('/auth/setup').then((data) => setNeedsSetup(data.needsSetup)).catch(() => {});
-  }, []);
 
   const update = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
@@ -23,8 +17,7 @@ export default function AuthPage({ mode, onAuth }) {
     setErrors({});
     setSubmitting(true);
     try {
-      const body = isSignup ? form : { email: form.email, password: form.password };
-      const data = await request(`/auth/${mode}`, { method: 'POST', body });
+      const data = await request('/auth/signin', { method: 'POST', body: form });
       onAuth(data.user);
     } catch (err) {
       setError(err.message);
@@ -38,38 +31,23 @@ export default function AuthPage({ mode, onAuth }) {
     <main className="auth-page">
       <section className="auth-card">
         <div className="brand-mark">J</div>
-        <h1>{isSignup ? 'Set up your store' : 'Staff sign in'}</h1>
-        <p className="muted">
-          {isSignup ? 'Create the admin account. You can add staff accounts afterwards.' : 'Sign in to the JashTech dashboard.'}
-        </p>
-        {isSignup && !needsSetup && (
-          <div className="error" role="alert">This store is already set up. Ask an admin to create your staff account.</div>
-        )}
+        <h1>Admin sign in</h1>
+        <p className="muted">Restricted area. Only JashTech admins can sign in here.</p>
         {error && <div className="error" role="alert">{error}</div>}
         <form onSubmit={submit}>
-          {isSignup && (
-            <label>Full name
-              <input required autoComplete="name" value={form.name} onChange={update('name')} />
-              {errors.name && <span className="field-error">{errors.name}</span>}
-            </label>
-          )}
           <label>Email address
             <input required type="email" autoComplete="email" value={form.email} onChange={update('email')} />
             {errors.email && <span className="field-error">{errors.email}</span>}
           </label>
           <label>Password
-            <input required minLength={isSignup ? 8 : undefined} type="password" autoComplete={isSignup ? 'new-password' : 'current-password'} value={form.password} onChange={update('password')} />
+            <input required type="password" autoComplete="current-password" value={form.password} onChange={update('password')} />
             {errors.password && <span className="field-error">{errors.password}</span>}
           </label>
-          <button className="primary full" disabled={submitting || (isSignup && !needsSetup)}>
-            {submitting ? 'Please wait…' : isSignup ? 'Create admin account' : 'Sign in'}
+          <button className="primary full" disabled={submitting}>
+            {submitting ? 'Please wait…' : 'Sign in'}
           </button>
         </form>
-        <p className="switch">
-          {isSignup && <Link to="/admin/signin">Back to sign in</Link>}
-          {!isSignup && needsSetup && <>First time here? <Link to="/admin/signup">Set up the admin account</Link></>}
-          {!isSignup && !needsSetup && <a href="/">← Back to the store</a>}
-        </p>
+        <p className="switch"><a href="/">← Back to the store</a></p>
       </section>
     </main>
   );

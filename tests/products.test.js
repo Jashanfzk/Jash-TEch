@@ -1,4 +1,4 @@
-const { app, request, useTestDatabase, signedInAgent } = require('./helpers/setup');
+const { app, request, useTestDatabase, signedInAgent, lockedOutAgent } = require('./helpers/setup');
 
 useTestDatabase();
 
@@ -9,7 +9,7 @@ describe('products API', () => {
   let user;
 
   beforeEach(async () => {
-    admin = await signedInAgent({ email: 'admin@test.com' }); // first account = admin
+    admin = await signedInAgent({ email: 'admin@test.com' });
     user = await signedInAgent({ email: 'user@test.com' });
   });
 
@@ -105,14 +105,18 @@ describe('products API', () => {
     expect((await user.agent.get(`/api/products/${created._id}`)).status).toBe(404);
   });
 
-  it("forbids changing another user's product, but admins can", async () => {
+  it('locks out accounts without admin access', async () => {
     const { body: created } = await admin.agent.post('/api/products').send(product());
-    const other = await signedInAgent({ email: 'other@test.com' });
+    const { agent: noAccess } = await lockedOutAgent({ email: 'noaccess@test.com' });
 
-    const forbidden = await other.agent.put(`/api/products/${created._id}`).send({ price: 1 });
-    expect(forbidden.status).toBe(403);
-    expect((await other.agent.delete(`/api/products/${created._id}`)).status).toBe(403);
+    expect((await noAccess.get('/api/products')).status).toBe(403);
+    expect((await noAccess.post('/api/products').send(product())).status).toBe(403);
+    expect((await noAccess.put(`/api/products/${created._id}`).send({ price: 1 })).status).toBe(403);
+    expect((await noAccess.delete(`/api/products/${created._id}`)).status).toBe(403);
+    expect((await admin.agent.get(`/api/products/${created._id}`)).body.price).toBe(9.99);
+  });
 
+  it("lets any admin change another admin's product", async () => {
     const { body: userProduct } = await user.agent.post('/api/products').send(product());
     expect((await admin.agent.put(`/api/products/${userProduct._id}`).send({ price: 2 })).status).toBe(200);
     expect((await admin.agent.delete(`/api/products/${userProduct._id}`)).status).toBe(204);

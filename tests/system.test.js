@@ -1,4 +1,4 @@
-const { app, request, useTestDatabase, signedInAgent } = require('./helpers/setup');
+const { app, request, useTestDatabase, signedInAgent, lockedOutAgent } = require('./helpers/setup');
 
 useTestDatabase();
 
@@ -52,22 +52,32 @@ describe('GET /api/stats', () => {
 });
 
 describe('admin user management', () => {
-  it('only admins can list, create and change the role of users', async () => {
+  it('only admins can list users, add admins and remove access', async () => {
     const admin = await signedInAgent({ email: 'admin@test.com' });
-    const user = await signedInAgent({ email: 'user@test.com' });
+    const other = await signedInAgent({ email: 'other@test.com' });
+    const locked = await lockedOutAgent({ email: 'locked@test.com' });
 
-    expect((await user.agent.get('/api/users')).status).toBe(403);
-    expect((await user.agent.post('/api/users').send({ name: 'X', email: 'x@test.com', password: 'password123' })).status).toBe(403);
+    expect((await locked.agent.get('/api/users')).status).toBe(403);
+    expect((await locked.agent.post('/api/users').send({ name: 'X', email: 'x@test.com', password: 'password123' })).status).toBe(403);
 
     const list = await admin.agent.get('/api/users');
-    expect(list.body.map((u) => u.email)).toEqual(['admin@test.com', 'user@test.com']);
+    expect(list.body.map((u) => u.email)).toEqual(['admin@test.com', 'other@test.com', 'locked@test.com']);
 
-    const promoted = await admin.agent.patch(`/api/users/${user.user.id}/role`).send({ role: 'admin' });
-    expect(promoted.body.role).toBe('admin');
-
-    const created = await admin.agent.post('/api/users').send({ name: 'New Staff', email: 'staff@test.com', password: 'password123' });
+    // New accounts are admins by default and can sign in straight away
+    const created = await admin.agent.post('/api/users').send({ name: 'New Admin', email: 'new@test.com', password: 'password123' });
     expect(created.status).toBe(201);
-    expect(created.body.role).toBe('user');
+    expect(created.body.role).toBe('admin');
+    expect((await request(app).post('/api/auth/signin').send({ email: 'new@test.com', password: 'password123' })).status).toBe(200);
+
+    // Removing access signs them out: their refresh token stops working
+    const removed = await admin.agent.patch(`/api/users/${other.user.id}/role`).send({ role: 'user' });
+    expect(removed.body.role).toBe('user');
+    expect((await other.agent.get('/api/stats')).status).toBe(403);
+    expect((await other.agent.post('/api/auth/refresh')).status).toBe(401);
+
+    const restored = await admin.agent.patch(`/api/users/${locked.user.id}/role`).send({ role: 'admin' });
+    expect(restored.body.role).toBe('admin');
+    expect((await locked.agent.get('/api/users')).status).toBe(200);
 
     const self = await admin.agent.patch(`/api/users/${admin.user.id}/role`).send({ role: 'user' });
     expect(self.status).toBe(400);

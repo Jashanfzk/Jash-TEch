@@ -18,12 +18,6 @@ function clearSession(res) {
   res.clearCookie(REFRESH_COOKIE, refreshCookie);
 }
 
-async function signup(req, res) {
-  const user = await authService.signup(req.valid.body);
-  await startSession(res, user);
-  res.status(201).json({ user: user.toPublic() });
-}
-
 async function signin(req, res) {
   const user = await authService.signin(req.valid.body);
   await startSession(res, user);
@@ -48,14 +42,9 @@ async function signout(req, res) {
   res.json({ message: 'Signed out' });
 }
 
-// Tells the sign-in page whether to offer "create the first admin account"
-async function setup(req, res) {
-  res.json({ needsSetup: await authService.needsSetup() });
-}
-
 async function me(req, res) {
   const user = await authService.getUser(req.user.id);
   res.json({ user: user.toPublic() });
 }
 
-module.exports = { signup, signin, refresh, signout, me, setup };
+module.exports = { signin, refresh, signout, me };

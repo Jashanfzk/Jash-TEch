@@ -18,28 +18,17 @@ const hashToken = (token) => crypto.createHash('sha256').update(token).digest('h
 
 const hashPassword = (password) => bcrypt.hash(password, 12);
 
-async function needsSetup() {
-  return !(await User.exists({}));
-}
-
-async function createUser({ name, email, password, role = 'user' }) {
+// Only admins may use the dashboard. Accounts are created by an existing admin
+// (POST /api/users) or from the command line (npm run create-admin). There is no
+// public sign-up.
+async function createUser({ name, email, password, role = 'admin' }) {
   if (await User.exists({ email })) {
     throw new AppError(409, 'An account with that email already exists', 'EMAIL_TAKEN');
   }
   return User.create({ name, email, password: await hashPassword(password), role });
 }
 
-// The dashboard is for staff only, so self sign-up only works once: the very first
-// account becomes the admin. After that, admins create staff accounts.
-async function signup(data) {
-  if (!(await needsSetup())) {
-    if (await User.exists({ email: data.email })) {
-      throw new AppError(409, 'An account with that email already exists', 'EMAIL_TAKEN');
-    }
-    throw new AppError(403, 'Sign up is closed. Ask an admin to create your staff account.', 'SIGNUP_CLOSED');
-  }
-  return createUser({ ...data, role: 'admin' });
-}
+const notAdmin = () => new AppError(403, 'This account does not have admin access', 'NOT_ADMIN');
 
 async function signin({ email, password }) {
   const user = await User.findOne({ email }).select('+password');
@@ -47,6 +36,8 @@ async function signin({ email, password }) {
   if (!user || !(await bcrypt.compare(password, user.password))) {
     throw new AppError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
   }
+  // Checked only after the password is right, so this never reveals which emails exist
+  if (user.role !== 'admin') throw notAdmin();
   return user;
 }
 
@@ -84,12 +75,18 @@ async function refreshSession(refreshToken) {
 
   const user = await User.findById(stored.user);
   if (!user) throw new AppError(401, 'User account not found', 'SESSION_EXPIRED');
+  if (user.role !== 'admin') throw notAdmin();
   return { user, ...(await issueSession(user)) };
 }
 
 async function signout(refreshToken) {
   if (!refreshToken) return;
   await RefreshToken.updateOne({ tokenHash: hashToken(refreshToken), revokedAt: null }, { revokedAt: new Date() });
+}
+
+// Signs a user out everywhere (used when their admin access is removed)
+async function revokeAllSessions(userId) {
+  await RefreshToken.updateMany({ user: userId, revokedAt: null }, { revokedAt: new Date() });
 }
 
 async function getUser(id) {
@@ -103,12 +100,11 @@ module.exports = {
   REFRESH_COOKIE,
   ACCESS_TTL_MS,
   REFRESH_TTL_MS,
-  needsSetup,
   createUser,
-  signup,
   signin,
   issueSession,
   refreshSession,
   signout,
+  revokeAllSessions,
   getUser,
 };

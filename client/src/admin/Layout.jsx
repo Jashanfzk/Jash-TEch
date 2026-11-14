@@ -6,15 +6,12 @@ import Orders from './pages/Orders';
 import Repairs from './pages/Repairs';
 import Users from './pages/Users';
 
-const titles = { '/admin': 'Overview', '/admin/orders': 'Orders', '/admin/repairs': 'Repairs', '/admin/products': 'Products', '/admin/services': 'Services', '/admin/users': 'Users' };
+const titles = { '/admin': 'Overview', '/admin/orders': 'Orders', '/admin/repairs': 'Repairs', '/admin/products': 'Products', '/admin/services': 'Services', '/admin/users': 'Admins' };
 
 export default function Layout({ user, onSignout }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const isAdmin = user.role === 'admin';
-
-  const links = [['/admin', 'Overview'], ['/admin/orders', 'Orders'], ['/admin/repairs', 'Repairs'], ['/admin/products', 'Products'], ['/admin/services', 'Services']];
-  if (isAdmin) links.push(['/admin/users', 'Users']);
+  const links = [['/admin', 'Overview'], ['/admin/orders', 'Orders'], ['/admin/repairs', 'Repairs'], ['/admin/products', 'Products'], ['/admin/services', 'Services'], ['/admin/users', 'Admins']];
 
   const signout = async () => {
     try {
@@ -40,7 +37,7 @@ export default function Layout({ user, onSignout }) {
           <div>
             <strong>{user.name}</strong>
             <small>{user.email}</small>
-            {isAdmin && <em className="role-badge">Admin</em>}
+            <em className="role-badge">Admin</em>
           </div>
           <button type="button" onClick={signout} title="Sign out" aria-label="Sign out">↪</button>
         </div>
@@ -60,7 +57,7 @@ export default function Layout({ user, onSignout }) {
           {/* A key per route so React resets the page state when switching between them */}
           <Route path="products" element={<Manager key="products" type="products" user={user} />} />
           <Route path="services" element={<Manager key="services" type="services" user={user} />} />
-          <Route path="users" element={isAdmin ? <Users currentUser={user} /> : <Navigate to="/admin" replace />} />
+          <Route path="users" element={<Users currentUser={user} />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>
       </div>

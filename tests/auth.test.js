@@ -1,62 +1,63 @@
-const { app, request, useTestDatabase, signedInAgent } = require('./helpers/setup');
+const { app, request, useTestDatabase, signedInAgent, lockedOutAgent } = require('./helpers/setup');
 const RefreshToken = require('../src/models/refreshToken');
+const User = require('../src/models/user');
+const authService = require('../src/services/auth.service');
 
 useTestDatabase();
 
 const cookieNames = (res) => (res.headers['set-cookie'] ?? []).map((c) => c.split('=')[0]);
 
-describe('POST /api/auth/signup', () => {
-  it('creates the account, sets both session cookies and hides the password', async () => {
-    const res = await request(app).post('/api/auth/signup')
-      .send({ name: 'Ada', email: 'ADA@Example.com ', password: 'password123' });
-
-    expect(res.status).toBe(201);
-    expect(res.body.user).toMatchObject({ name: 'Ada', email: 'ada@example.com' });
-    expect(res.body.user.password).toBeUndefined();
-    expect(cookieNames(res)).toEqual(expect.arrayContaining(['access_token', 'refresh_token']));
-    expect(res.headers['set-cookie'].join(';')).toMatch(/HttpOnly/);
+describe('no public sign-up', () => {
+  it('has no sign-up or setup endpoint', async () => {
+    const res = await request(app).post('/api/auth/signup').send({ name: 'Ada', email: 'ada@test.com', password: 'password123' });
+    expect(res.status).toBe(404);
+    expect((await request(app).get('/api/auth/setup')).status).toBe(404);
+    expect(await User.countDocuments()).toBe(0);
   });
 
-  it('lets only the first account sign up, as admin', async () => {
-    expect((await request(app).get('/api/auth/setup')).body.needsSetup).toBe(true);
-    const first = await request(app).post('/api/auth/signup').send({ name: 'Owner', email: 'owner@test.com', password: 'password123' });
-    expect(first.body.user.role).toBe('admin');
-    expect((await request(app).get('/api/auth/setup')).body.needsSetup).toBe(false);
-
-    const second = await request(app).post('/api/auth/signup').send({ name: 'Shopper', email: 'shopper@test.com', password: 'password123' });
-    expect(second.status).toBe(403);
-    expect(second.body.error.code).toBe('SIGNUP_CLOSED');
-  });
-
-  it('rejects a duplicate email with 409', async () => {
-    await signedInAgent({ email: 'dup@test.com' });
-    const res = await request(app).post('/api/auth/signup')
-      .send({ name: 'Again', email: 'dup@test.com', password: 'password123' });
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('EMAIL_TAKEN');
-  });
-
-  it('returns field-level validation errors', async () => {
-    const res = await request(app).post('/api/auth/signup').send({ name: '', email: 'not-an-email', password: 'short' });
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('VALIDATION_ERROR');
-    expect(res.body.error.details.map((d) => d.field).sort()).toEqual(['email', 'name', 'password']);
-  });
-
-  it('returns 400 for malformed JSON instead of crashing', async () => {
-    const res = await request(app).post('/api/auth/signup').set('Content-Type', 'application/json').send('{bad json');
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('INVALID_JSON');
+  it('does not make the first account an admin', async () => {
+    const first = await authService.createUser({ name: 'First', email: 'first@test.com', password: 'password123', role: 'user' });
+    const res = await request(app).post('/api/auth/signin').send({ email: 'first@test.com', password: 'password123' });
+    expect(first.role).toBe('user');
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('NOT_ADMIN');
+    expect(cookieNames(res)).not.toContain('access_token');
   });
 });
 
 describe('POST /api/auth/signin', () => {
   beforeEach(() => signedInAgent({ email: 'login@test.com', password: 'password123' }));
 
-  it('signs in with the right password', async () => {
-    const res = await request(app).post('/api/auth/signin').send({ email: 'login@test.com', password: 'password123' });
+  it('signs an admin in, sets HttpOnly session cookies and hides the password', async () => {
+    const res = await request(app).post('/api/auth/signin').send({ email: 'LOGIN@test.com ', password: 'password123' });
     expect(res.status).toBe(200);
-    expect(res.body.user.email).toBe('login@test.com');
+    expect(res.body.user).toMatchObject({ email: 'login@test.com', role: 'admin' });
+    expect(res.body.user.password).toBeUndefined();
+    expect(cookieNames(res)).toEqual(expect.arrayContaining(['access_token', 'refresh_token']));
+    expect(res.headers['set-cookie'].join(';')).toMatch(/HttpOnly/);
+  });
+
+  it('refuses accounts without admin access, but only after checking the password', async () => {
+    await authService.createUser({ name: 'No Access', email: 'noaccess@test.com', password: 'password123', role: 'user' });
+    const right = await request(app).post('/api/auth/signin').send({ email: 'noaccess@test.com', password: 'password123' });
+    expect(right.status).toBe(403);
+    expect(right.body.error.code).toBe('NOT_ADMIN');
+
+    const wrong = await request(app).post('/api/auth/signin').send({ email: 'noaccess@test.com', password: 'wrong-password' });
+    expect(wrong.status).toBe(401);
+  });
+
+  it('returns field-level validation errors', async () => {
+    const res = await request(app).post('/api/auth/signin').send({ email: 'not-an-email', password: '' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details.map((d) => d.field).sort()).toEqual(['email', 'password']);
+  });
+
+  it('returns 400 for malformed JSON instead of crashing', async () => {
+    const res = await request(app).post('/api/auth/signin').set('Content-Type', 'application/json').send('{bad json');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_JSON');
   });
 
   it('gives the same error for a wrong password and an unknown email', async () => {
@@ -87,9 +88,9 @@ describe('session lifecycle', () => {
   });
 
   it('rotates the refresh token: the old one stops working', async () => {
-    const signup = await request(app).post('/api/auth/signup')
-      .send({ name: 'Rot', email: 'rot@test.com', password: 'password123' });
-    const oldRefresh = signup.headers['set-cookie'].find((c) => c.startsWith('refresh_token='));
+    await authService.createUser({ name: 'Rot', email: 'rot@test.com', password: 'password123' });
+    const signin = await request(app).post('/api/auth/signin').send({ email: 'rot@test.com', password: 'password123' });
+    const oldRefresh = signin.headers['set-cookie'].find((c) => c.startsWith('refresh_token='));
 
     const first = await request(app).post('/api/auth/refresh').set('Cookie', oldRefresh);
     expect(first.status).toBe(200);
@@ -100,9 +101,9 @@ describe('session lifecycle', () => {
   });
 
   it('revokes every session when an old refresh token is reused after the grace period', async () => {
-    const signup = await request(app).post('/api/auth/signup')
-      .send({ name: 'Theft', email: 'theft@test.com', password: 'password123' });
-    const stolen = signup.headers['set-cookie'].find((c) => c.startsWith('refresh_token='));
+    await authService.createUser({ name: 'Theft', email: 'theft@test.com', password: 'password123' });
+    const signin = await request(app).post('/api/auth/signin').send({ email: 'theft@test.com', password: 'password123' });
+    const stolen = signin.headers['set-cookie'].find((c) => c.startsWith('refresh_token='));
 
     const legit = await request(app).post('/api/auth/refresh').set('Cookie', stolen);
     const newRefresh = legit.headers['set-cookie'].find((c) => c.startsWith('refresh_token='));
@@ -113,6 +114,16 @@ describe('session lifecycle', () => {
 
     // The legitimate user's newer token was revoked too
     expect((await request(app).post('/api/auth/refresh').set('Cookie', newRefresh)).status).toBe(401);
+  });
+
+  it('locks out an account the moment its admin access is removed', async () => {
+    const { agent } = await lockedOutAgent({ email: 'gone@test.com' });
+    expect((await agent.get('/api/auth/me')).status).toBe(403);
+    expect((await agent.get('/api/products')).status).toBe(403);
+    // Its refresh token cannot start a new session either
+    const refresh = await agent.post('/api/auth/refresh');
+    expect(refresh.status).toBe(403);
+    expect(refresh.body.error.code).toBe('NOT_ADMIN');
   });
 
   it('signout revokes the refresh token and clears cookies', async () => {

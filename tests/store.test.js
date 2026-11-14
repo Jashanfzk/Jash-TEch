@@ -1,4 +1,4 @@
-const { app, request, useTestDatabase, signedInAgent } = require('./helpers/setup');
+const { app, request, useTestDatabase, signedInAgent, lockedOutAgent } = require('./helpers/setup');
 const Product = require('../src/models/product');
 const Order = require('../src/models/order');
 
@@ -169,7 +169,7 @@ describe('staff order management', () => {
 
   it('cancelling restocks the items and refunds, and needs an admin', async () => {
     const admin = await signedInAgent({ email: 'admin@test.com' });
-    const staff = await signedInAgent({ email: 'staff@test.com' });
+    const staff = await lockedOutAgent({ email: 'staff@test.com' });
     const { body: placed } = await request(app).post('/api/store/checkout').send(checkout());
     const order = await Order.findOne({ orderNumber: placed.orderNumber });
 

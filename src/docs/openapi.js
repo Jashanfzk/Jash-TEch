@@ -129,23 +129,15 @@ module.exports = {
   security: [{ cookieAuth: [] }],
   paths: {
     '/health': { get: { tags: ['System'], summary: 'Health check', security: [], responses: { 200: json({ type: 'object' }), 503: json({ type: 'object' }, 'Database down') } } },
-    '/auth/signup': {
-      post: {
-        tags: ['Auth'], summary: 'Create the first (admin) account. Closed once any account exists (403 SIGNUP_CLOSED).', security: [],
-        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['name', 'email', 'password'], properties: { name: { type: 'string' }, email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 8 } } } } } },
-        responses: { 201: json({ type: 'object', properties: { user: { $ref: '#/components/schemas/User' } } }, 'Created'), 400: error('Validation failed'), 409: error('Email taken'), 429: error('Too many attempts') },
-      },
-    },
     '/auth/signin': {
       post: {
-        tags: ['Auth'], summary: 'Sign in', security: [],
+        tags: ['Auth'], summary: 'Sign in (admin accounts only; others get 403 NOT_ADMIN)', security: [],
         requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email', 'password'], properties: { email: { type: 'string', format: 'email' }, password: { type: 'string' } } } } } },
-        responses: { 200: json({ type: 'object', properties: { user: { $ref: '#/components/schemas/User' } } }), 401: error('Wrong email or password'), 429: error('Too many attempts') },
+        responses: { 200: json({ type: 'object', properties: { user: { $ref: '#/components/schemas/User' } } }), 401: error('Wrong email or password'), 403: error('Account has no admin access'), 429: error('Too many attempts') },
       },
     },
     '/auth/refresh': { post: { tags: ['Auth'], summary: 'Swap the refresh token cookie for a new session (rotation)', security: [], responses: { 200: json({ type: 'object', properties: { user: { $ref: '#/components/schemas/User' } } }), 401: error('Session expired') } } },
     '/auth/signout': { post: { tags: ['Auth'], summary: 'Revoke the refresh token and clear cookies', security: [], responses: { 200: json({ type: 'object' }) } } },
-    '/auth/setup': { get: { tags: ['Auth'], summary: 'Whether the store still needs its first admin account', security: [], responses: { 200: json({ type: 'object', properties: { needsSetup: { type: 'boolean' } } }) } } },
     '/auth/me': { get: { tags: ['Auth'], summary: 'Current user', responses: { 200: json({ type: 'object', properties: { user: { $ref: '#/components/schemas/User' } } }), 401: error('Not signed in') } } },
     ...crudPaths('/products', 'Products', 'Product', ['createdAt', 'name', 'price', 'stock'], [
       { name: 'category', in: 'query', schema: { type: 'string' } },
@@ -206,14 +198,14 @@ module.exports = {
     '/users': {
       get: { tags: ['Admin'], summary: 'List users (admin only)', responses: { 200: json({ type: 'array', items: { $ref: '#/components/schemas/User' } }), 403: error('Not an admin') } },
       post: {
-        tags: ['Admin'], summary: 'Create a staff account (admin only)',
-        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['name', 'email', 'password'], properties: { name: { type: 'string' }, email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 8 }, role: { type: 'string', enum: ['user', 'admin'], default: 'user' } } } } } },
+        tags: ['Admin'], summary: 'Create an account (admin only). Admin by default; role "user" means no dashboard access.',
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['name', 'email', 'password'], properties: { name: { type: 'string' }, email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 8 }, role: { type: 'string', enum: ['user', 'admin'], default: 'admin' } } } } } },
         responses: { 201: json({ $ref: '#/components/schemas/User' }, 'Created'), 403: error('Not an admin'), 409: error('Email taken') },
       },
     },
     '/users/{id}/role': {
       patch: {
-        tags: ['Admin'], summary: "Change a user's role (admin only)", parameters: [idParam],
+        tags: ['Admin'], summary: "Grant (admin) or remove (user) dashboard access. Removing it signs them out everywhere.", parameters: [idParam],
         requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['role'], properties: { role: { type: 'string', enum: ['user', 'admin'] } } } } } },
         responses: { 200: json({ $ref: '#/components/schemas/User' }), 400: error('Cannot change own role'), 403: error('Not an admin'), 404: error('User not found') },
       },
