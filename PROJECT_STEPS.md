@@ -183,27 +183,9 @@ Products and services behave the same way, so instead of copy-pasting, three **f
 - **`GET /api/health`** returns `200 { status: 'ok', database: 'up' }`, or `503` if MongoDB is down. Docker and Render use it to restart unhealthy instances.
 - **pino** writes JSON logs in production (easy for log tools to search) and pretty logs in development. Tests are silent.
 
-## 12. Step 10 — Tests (`tests/`)
+## 12. Step 10 - Browser testing (`tests/selenium/`)
 
-- **Jest + Supertest** send real HTTP requests to `createApp()`.
-- **mongodb-memory-server** starts a throwaway MongoDB per test file, and collections are wiped after each test. No real data is touched, and no setup is needed in CI.
-- `signedInAgent()` creates a user and returns a Supertest **agent** that keeps cookies like a browser.
-- 49 tests cover:
-  - sign up and sign in
-  - validation errors
-  - token rotation and theft detection
-  - sign out
-  - pagination, search, filters and sort
-  - regex-injection safety
-  - 400/404 for bad ids
-  - ownership (403) and admin overrides
-  - stats
-  - security headers
-  - body size limit
-  - JSON 404s
-  - checkout, payments, stock and orders (see Step 15)
-
-Run them with `npm test`.
+Selenium drives Chrome against a running, seeded application. The suite checks product search with CSV inputs, extracts product names and prices, checks cart persistence, and validates checkout, booking, tracking, and admin sign-in forms. Failures save screenshots; every run writes results and browser logs. See [the testing guide](tests/selenium/README.md). Direct API and concurrency tests are outside this suite.
 
 ## 13. Step 11 — The React client (`client/src/`)
 
@@ -241,7 +223,7 @@ Run them with `npm test`.
 On every push to `main`/`dev` and on pull requests, GitHub Actions:
 1. installs dependencies with `npm ci`
 2. runs `npm run lint`
-3. runs `npm test`
+3. starts a seeded local app and runs Selenium with `npm test`
 4. builds the React client
 5. builds the Docker image
 
@@ -274,9 +256,9 @@ A red ❌ on GitHub means something broke before it reached production.
    4. charge the payment provider; a decline throws a 402 and aborts
    5. save the order
 
-   Either everything happens or nothing does. Transactions need a **replica set**: Atlas is one, the tests use `MongoMemoryReplSet`, and Docker starts Mongo with `--replSet`.
+   Either everything happens or nothing does. Transactions need a **replica set**: Atlas is one, and Docker starts Mongo with `--replSet`.
 
-   **On a plain local MongoDB (standalone)** transactions aren't available, so `src/utils/atomic.js` checks once and switches to **compensation**: each step registers an "undo" (put the stock back, refund the charge, free the time slot), and if a later step fails the undo steps run in reverse. The conditional updates (`stock >= qty`, `count < capacity`, `status still unchanged`) work on any MongoDB, so overselling, overbooking and double-cancelling are still impossible. `tests/standalone.test.js` runs the key flows on a standalone database to prove it.
+   **On a plain local MongoDB (standalone)** transactions aren't available, so `src/utils/atomic.js` checks once and switches to **compensation**: each step registers an "undo" (put the stock back, refund the charge, free the time slot), and if a later step fails the undo steps run in reverse. The conditional updates (`stock >= qty`, `count < capacity`, `status still unchanged`) work on any MongoDB, so overselling, overbooking and double-cancelling are still impossible.
 5. **Idempotency.** The checkout page makes one random key per attempt. If the same key arrives twice (a double-click, a retry), the server returns the existing order instead of charging again.
 6. **Demo payment, built like the real thing.**
    - The card form checks the Luhn checksum, expiry and CVC in the browser, then "tokenizes" (only the test cards are accepted).
@@ -286,17 +268,17 @@ A red ❌ on GitHub means something broke before it reached production.
 8. **Guest tracking.** Customers look up an order with its number + email. A wrong email gives the same 404 as a missing order, so order numbers can't be used to see other people's orders.
 9. **Staff accounts.** With a public shop, open sign-up would let any shopper into the dashboard. Now only the first account can sign up (it becomes admin), and admins create staff accounts on the Users page.
 10. **React structure.** `main.jsx` routes `/admin/*` to `AdminApp` and everything else to `StoreApp`. The cart is a React context saved to localStorage. Shop filters are stored in the URL query string. Admin CSS is scoped under `.app-shell` and store CSS under `.store`, so they can't clash.
-11. **Tests.** `tests/store.test.js` covers server-side pricing, ignored browser prices, decline rollback, overselling, two buyers racing for the last unit, idempotency, address validation, guest lookup, status changes, and cancel/restock.
+11. **Browser testing.** Selenium checks cart persistence and checkout form errors through the storefront.
 
 ### Repair bookings
 
 1. **Calendar.** `GET /api/store/repairs/slots` builds the next 14 days from the store hours in `src/config/store.js`. A repair can start every 30 minutes, as long as it finishes before closing (a 60-minute repair on a 10am–8pm day starts between 10:00 and 19:00). Times less than an hour away aren't offered.
 2. **Shop-local time.** Dates are stored as `'2026-10-31'` and times as `'14:30'` in the shop's time zone (`America/Toronto`, see `src/utils/storeTime.js`), so a server running in UTC can't move a booking to the wrong day.
-3. **Capacity without overbooking.** Each time slot has a counter (`SlotCounter`). Booking runs `findOneAndUpdate({ key, count: { $lt: 2 } }, { $inc: { count: 1 } }, { upsert: true })` inside a transaction with the booking insert. When the slot is full, the filter doesn't match, the upsert tries to insert a duplicate key, the unique index rejects it, and the API answers `409 SLOT_FULL`. A test sends four bookings for the same time at once; exactly two succeed.
+3. **Capacity without overbooking.** Each time slot has a counter (`SlotCounter`). Booking runs `findOneAndUpdate({ key, count: { $lt: 2 } }, { $inc: { count: 1 } }, { upsert: true })` inside a transaction with the booking insert. When the slot is full, the filter doesn't match, the upsert tries to insert a duplicate key, the unique index rejects it, and the API answers `409 SLOT_FULL`.
 4. **Cancelling** decreases the counter, so the time becomes available again.
 5. **Statuses:** `booked → checked_in → in_repair → ready → collected`, or `cancelled` from the first two. Each change is recorded in `statusHistory`, which drives the progress steps on the Track page.
 6. **One Track page for everything.** Order numbers start with `JT-` and booking numbers with `RB-`, so the page knows which API to ask. Orders and bookings made in the browser are saved in localStorage and listed under "On this device".
-7. **Tests:** `tests/repairs.test.js` (calendar, capacity, concurrency, invalid times, validation, idempotency, lookup, status flow, cancel frees the slot).
+7. **Browser testing:** Selenium checks the repair form requires a day and time.
 
 ## 18. How the project evolved
 
@@ -314,7 +296,7 @@ A red ❌ on GitHub means something broke before it reached production.
    - access + refresh tokens with rotation, roles and ownership, rate limiting, helmet
    - pagination, search, filters, aggregation stats
    - Swagger docs, health check, logging, graceful shutdown
-   - 33 tests, Docker, CI
+   - Docker and CI
    - React split into components with toasts, loading and error states
 5. **v3 (current):**
    - customer storefront (shop, cart, checkout, tracking)
@@ -323,7 +305,7 @@ A red ❌ on GitHub means something broke before it reached production.
    - Orders management, revenue on the Overview
    - staff accounts created by admins
    - repair bookings with a time-slot calendar, one Track page for orders and repairs
-   - 61 tests
+   - Selenium browser checks
 
 ## 19. Possible next steps
 
@@ -334,7 +316,7 @@ A red ❌ on GitHub means something broke before it reached production.
 - Real Stripe Checkout + webhooks (swap the mock provider)
 - Repair bookings with a deposit
 - Order confirmation emails
-- Frontend tests (Vitest + React Testing Library) and end-to-end tests (Playwright)
+- More Selenium scenarios for completed checkout and booking workflows
 
 ## 20. Interview talking points
 
@@ -347,7 +329,7 @@ A red ❌ on GitHub means something broke before it reached production.
 - **How does Express 5 handle async errors?** Rejected promises go to the error middleware automatically.
 - **Why `Promise.all` in list?** The page query and the count run in parallel instead of one after the other.
 - **Scaling:** the API is stateless (JWT), so you can run more instances behind a load balancer; add indexes for new queries; cache stats in Redis.
-- **How does checkout avoid overselling?** A conditional `$inc` (`stock >= qty`) inside a transaction; a test races two buyers for the last unit.
+- **How does checkout avoid overselling?** A conditional `$inc` (`stock >= qty`) inside a transaction.
 - **Why cents?** `0.1 + 0.2 !== 0.3` in JavaScript; integers don't have that problem.
 - **Why idempotency keys?** Networks retry and people double-click; payments must not happen twice.
 - **What went wrong?** The `.env` leak: how it was detected, fixed, and prevented.

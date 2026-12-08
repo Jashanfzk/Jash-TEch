@@ -19,9 +19,27 @@ jobs:
             client/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: npm test
       - name: Build client
         run: npm ci --prefix client && npm run build --prefix client
+      - name: Start seeded app and MongoDB
+        run: docker compose up -d --build --wait
+      - name: Selenium browser checks
+        run: npm test
+        env:
+          TEST_BASE_URL: http://localhost:8080
+      - name: Save browser reports and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-results
+          path: test-results/
+          if-no-files-found: ignore
+      - name: Save app logs
+        if: always()
+        run: docker compose logs
+      - name: Stop test environment
+        if: always()
+        run: docker compose down
 
   docker:
     runs-on: ubuntu-latest

@@ -10,22 +10,12 @@
     "dev": "node --watch server.js",
     "start": "node server.js",
     "build": "npm --prefix client install && npm --prefix client run build",
-    "test": "jest --runInBand",
-    "test:coverage": "jest --runInBand --coverage",
+    "test": "node tests/selenium/run.js",
     "lint": "eslint .",
     "create-admin": "node scripts/create-admin.js",
     "seed": "node scripts/seed.js",
-    "migrate": "node scripts/migrate-stock.js"
-  },
-  "jest": {
-    "testEnvironment": "node",
-    "setupFiles": [
-      "<rootDir>/tests/helpers/env.js"
-    ],
-    "testTimeout": 30000,
-    "collectCoverageFrom": [
-      "src/**/*.js"
-    ]
+    "migrate": "node scripts/migrate-stock.js",
+    "test:selenium": "node tests/selenium/run.js"
   },
   "author": "Jashanpreet Singh Gill",
   "license": "ISC",
@@ -47,9 +37,7 @@
     "@eslint/js": "^10.0.1",
     "eslint": "^10.14.0",
     "globals": "^17.13.0",
-    "jest": "^30.5.2",
-    "mongodb-memory-server": "^11.3.0",
     "pino-pretty": "^13.2.0",
-    "supertest": "^7.3.1"
+    "selenium-webdriver": "4.27.0"
   }
 }

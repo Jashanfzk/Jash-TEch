@@ -11,7 +11,7 @@ A full-stack store for a small tech shop: a **customer storefront** with cart an
 | Admin dashboard (admins only) | `/admin` |
 | API docs | `/api/docs` |
 
-**Live demo:** https://assignment1-fullstack-mdl7.onrender.com
+**Live demo:** https://jash-tech.onrender.com
 
 ## Features
 
@@ -33,7 +33,7 @@ A full-stack store for a small tech shop: a **customer storefront** with cart an
 ### Checkout engine
 - Server-side pricing in **integer cents**; the browser's prices are ignored
 - **MongoDB transaction**: reserve stock, charge, save the order. A decline or sell-out rolls everything back.
-- **No overselling**: stock decreases only if enough is left (tested with two shoppers racing for the last unit)
+- **No overselling**: stock decreases only if enough is left
 - **Idempotency key**: double-clicking "Pay" can't create two orders
 - Payment provider behind an interface (`src/services/payments/`), so Stripe can replace the mock without touching checkout
 
@@ -52,7 +52,18 @@ A full-stack store for a small tech shop: a **customer storefront** with cart an
 - **Overview dashboard** powered by MongoDB aggregation (stock counts, average prices, top categories, recent items)
 - **Ops:** structured logging (pino), `/api/health`, graceful shutdown, Docker + Docker Compose, GitHub Actions CI
 - **Docs:** interactive OpenAPI/Swagger UI at `/api/docs`
-- **Tests:** 49 Jest + Supertest integration tests against an in-memory MongoDB replica set
+- **Testing:** Selenium browser checks with CSV inputs, product extraction, failure screenshots, and execution logs
+
+## Testing
+
+See [tests/selenium/README.md](tests/selenium/README.md) for setup, coverage, and reports. Selenium checks browser behavior; it does not replace direct API or concurrency testing.
+
+## Resume summary
+
+- Built an online store with repair booking, guest order tracking, and simulated checkout.
+- Secured admin features using JWT access and refresh tokens and role-based permissions.
+- Added stock checks and booking limits to prevent overselling and overbooking.
+- Added Selenium browser tests with CSV inputs, product extraction, screenshots, and logs.
 
 ## Tech stack
 
@@ -61,7 +72,7 @@ A full-stack store for a small tech shop: a **customer storefront** with cart an
 | API | Node.js 22, Express 5, Mongoose 8, Zod |
 | Auth | jsonwebtoken, bcryptjs, cookie-parser, express-rate-limit |
 | Client | React 19, React Router 7, Vite 7 |
-| Quality | Jest, Supertest, mongodb-memory-server, ESLint |
+| Quality | Selenium WebDriver, ESLint |
 | Ops | Docker, Docker Compose, GitHub Actions, pino, helmet |
 
 ## Project structure
@@ -69,7 +80,7 @@ A full-stack store for a small tech shop: a **customer storefront** with cart an
 ```
 server.js                 # entry: connect DB, start server, graceful shutdown
 src/
-  app.js                  # builds the Express app (imported by tests)
+  app.js                  # builds the Express app
   config/env.js           # validates environment variables at startup
   routes/                 # URL -> middleware -> controller
   controllers/            # HTTP in/out only
@@ -84,7 +95,7 @@ scripts/
   seed.js                 # demo products + services for an empty database
   migrate-stock.js        # one-time upgrade: inStock yes/no -> stock quantities
   create-admin.js         # create an admin (or give an existing account admin access)
-tests/                    # Jest + Supertest integration tests
+tests/selenium/           # browser tests and CSV inputs
 client/src/
   store/                  # customer storefront (pages, cart, demo payment)
   admin/                  # admin dashboard (pages, catalog config)
@@ -128,8 +139,8 @@ cd client && npm run dev  # React dev server with hot reload (proxies /api to po
 | `npm start` | Start the server |
 | `npm run dev` | Start with auto-restart on file changes |
 | `npm run build` | Install client dependencies and build the React app |
-| `npm test` | Run the test suite (no real database needed) |
-| `npm run test:coverage` | Tests with a coverage report |
+| `npm test` | Run Selenium against a running, seeded app |
+| `npm run test:selenium` | Run Selenium browser checks |
 | `npm run lint` | ESLint |
 | `npm run create-admin -- you@example.com "Your Name"` | Create an admin account (prompts for the password, or reads `ADMIN_PASSWORD`). If the email already exists, gives it admin access |
 | `npm run seed` | Add demo products and services (only if none exist) |

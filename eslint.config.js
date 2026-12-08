@@ -2,7 +2,7 @@ const js = require('@eslint/js');
 const globals = require('globals');
 
 module.exports = [
-  { ignores: ['client/**', 'node_modules/**', 'coverage/**'] },
+  { ignores: ['client/**', 'node_modules/**', 'test-results/**'] },
   js.configs.recommended,
   {
     files: ['**/*.js'],
@@ -10,9 +10,5 @@ module.exports = [
     rules: {
       'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
-  },
-  {
-    files: ['tests/**/*.js'],
-    languageOptions: { globals: { ...globals.jest } },
   },
 ];
