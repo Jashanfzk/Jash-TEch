@@ -29,7 +29,18 @@ async function send(url, init) {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init.headers },
   });
-  const data = response.status === 204 ? null : await response.json().catch(() => null);
+  let data = null;
+  if (response.status !== 204) {
+    const contentType = response.headers.get('content-type') ?? '';
+    if (!contentType.includes('application/json')) {
+      throw new ApiError(`API returned a non-JSON response (HTTP ${response.status})`, response.status);
+    }
+    try {
+      data = await response.json();
+    } catch {
+      throw new ApiError(`API returned invalid JSON (HTTP ${response.status})`, response.status);
+    }
+  }
   return { response, data };
 }
 

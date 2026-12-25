@@ -8,10 +8,19 @@ export default function Home() {
   const [featured, setFeatured] = useState(null);
   const [categories, setCategories] = useState([]);
   const [services, setServices] = useState([]);
+  const [categoryError, setCategoryError] = useState('');
 
   useEffect(() => {
     request('/store/products?limit=8&stock=in').then((r) => setFeatured(r.data)).catch(() => setFeatured([]));
-    request('/store/categories').then(setCategories).catch(() => {});
+    request('/store/categories')
+      .then((data) => {
+        if (!Array.isArray(data)) throw new Error('The categories response was not valid.');
+        setCategories(data);
+      })
+      .catch((error) => {
+        setCategories([]);
+        setCategoryError(error.message);
+      });
     request('/store/services').then((s) => setServices(s.slice(0, 3))).catch(() => {});
   }, []);
 
@@ -48,6 +57,7 @@ export default function Home() {
           </div>
         </section>
       )}
+      {categoryError && <p className="store-container section error" role="alert">Could not load categories: {categoryError}</p>}
 
       <section className="store-container section">
         <div className="section-head">
