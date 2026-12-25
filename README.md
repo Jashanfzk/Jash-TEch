@@ -3,7 +3,7 @@
 ![CI](https://github.com/Jashanfzk/Assignment1-Fullstack/actions/workflows/ci.yml/badge.svg)
 
 A full-stack store for a small tech shop: a **customer storefront** with cart and checkout, plus an **admin-only dashboard** for inventory and orders.
-**Express 5 + MongoDB** REST API with JWT cookie authentication, role-based access, and a **React 19 (Vite)** client.
+**Express 5 + MongoDB** REST API with JWT cookie authentication, role-based access, and A **React 19 (Vite)** client written in TypeScript.
 
 | | URL |
 | --- | --- |
@@ -69,9 +69,9 @@ See [tests/selenium/README.md](tests/selenium/README.md) for setup, coverage, an
 
 | Layer | Tools |
 | --- | --- |
-| API | Node.js 22, Express 5, Mongoose 8, Zod |
+| API | Node.js 22, TypeScript, Express 5, Mongoose 8, Zod |
 | Auth | jsonwebtoken, bcryptjs, cookie-parser, express-rate-limit |
-| Client | React 19, React Router 7, Vite 7 |
+| Client | React 19, React Router 7, Vite 7, TypeScript |
 | Quality | Selenium WebDriver, ESLint |
 | Ops | Docker, Docker Compose, GitHub Actions, pino, helmet |
 

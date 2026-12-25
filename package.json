@@ -7,14 +7,15 @@
     "node": ">=20.19"
   },
   "scripts": {
-    "dev": "node --watch server.js",
-    "start": "node server.js",
-    "build": "npm --prefix client install && npm --prefix client run build",
+    "dev": "tsx watch server.ts",
+    "start": "node dist/server.js",
+    "build": "tsc -p tsconfig.server.json && npm --prefix client install && npm --prefix client run build",
+    "build:server": "tsc -p tsconfig.server.json",
     "test": "node tests/selenium/run.js",
     "lint": "eslint .",
-    "create-admin": "node scripts/create-admin.js",
-    "seed": "node scripts/seed.js",
-    "migrate": "node scripts/migrate-stock.js",
+    "create-admin": "node dist/scripts/create-admin.js",
+    "seed": "node dist/scripts/seed.js",
+    "migrate": "node dist/scripts/migrate-stock.js",
     "test:selenium": "node tests/selenium/run.js"
   },
   "author": "Jashanpreet Singh Gill",
@@ -35,9 +36,15 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.6.12",
     "eslint": "^10.14.0",
     "globals": "^17.13.0",
     "pino-pretty": "^13.2.0",
-    "selenium-webdriver": "4.27.0"
+    "selenium-webdriver": "4.27.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   }
 }

@@ -11,7 +11,7 @@ services:
       # Plain http on localhost, so cookies must not require HTTPS here
       COOKIE_SECURE: "false"
     # Add demo products on first start (skipped when the database already has data)
-    command: sh -c "node scripts/seed.js && node server.js"
+    command: sh -c "node dist/scripts/seed.js && node dist/server.js"
     depends_on:
       mongo:
         condition: service_healthy
